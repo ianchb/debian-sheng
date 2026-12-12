@@ -88,6 +88,7 @@ When you trigger the **Build RootFS** workflow via `workflow_dispatch`, the foll
 | [xiaomi-pen-status](https://github.com/ianchb/xiaomi-pen-status) | Shows stylus connection and battery status, and automatically attempts the initial Bluetooth connection. |
 | [xiaomi-sheng-fingerprint](https://github.com/ianchb/xiaomi-sheng-fingerprint) | Provides TEE-based fingerprint reader support, including patches for `libfprint` and `fprintd`. |
 | [xiaomi-sheng-keyboard-helper](https://github.com/ianchb/xiaomi-sheng-keyboard-helper) | Supports the microphone indicator on the official keyboard and disables keyboard input based on the hinge angle. |
+| [sheng-gnome-fix](https://github.com/mumuxiao722/sheng-gnome-fix) | GNOME-only fixes: deterministic auto-rotation via a virtual tablet-mode switch, cover blanking, power key as a display toggle, and system-wide suspend removal. |
 
 ---
 

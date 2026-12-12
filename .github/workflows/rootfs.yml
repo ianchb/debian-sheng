@@ -932,6 +932,28 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
+      # GNOME-only: tablet-mode/rotation, cover blanking, power key and suspend fixes.
+      - name: "Download sheng-gnome-fix"
+        if: ${{ inputs.desktop == 'GNOME' }}
+        run: |
+          LATEST_TAG=$(gh release list --repo mumuxiao722/sheng-gnome-fix --limit 1 --json tagName -q '.[0].tagName')
+          gh release download "$LATEST_TAG" \
+            --repo mumuxiao722/sheng-gnome-fix \
+            --pattern "*.deb" \
+            --clobber
+          echo "✓ sheng-gnome-fix.deb downloaded"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: "Upload sheng-gnome-fix"
+        if: ${{ inputs.desktop == 'GNOME' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: sheng-gnome-fix-deb
+          path: sheng-gnome-fix*.deb
+          retention-days: 3
+          if-no-files-found: error
+
       # ----------------------------------------------------------------
       # Create Image
       # ----------------------------------------------------------------
