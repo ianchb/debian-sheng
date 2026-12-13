@@ -261,158 +261,11 @@ jobs:
           if-no-files-found: error
 
   # ==========================================================================
-  # fastrpc — Qualcomm FastRPC userspace + adsprpcd-sensorspd.service
-  # ==========================================================================
-  build-fastrpc:
-    name: "Build fastrpc"
-    runs-on: ubuntu-24.04-arm
-
-    steps:
-      - name: "Checkout Repo"
-        uses: actions/checkout@v7
-
-      - name: "Install Build Tools"
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            build-essential autoconf automake libtool pkg-config \
-            git wget unzip dpkg-dev libyaml-dev linux-libc-dev
-          echo "✓ Build tools installed"
-
-      - name: "Download Source"
-        run: |
-          wget -q https://github.com/qualcomm/fastrpc/archive/refs/tags/v1.0.2.zip
-          unzip -q v1.0.2.zip
-          echo "✓ Source downloaded"
-
-      - name: "Build fastrpc"
-        run: |
-          cd fastrpc-1.0.2
-          autoreconf -is
-          ./configure --prefix=/usr
-          make -j$(nproc)
-          mkdir -p stage
-          make DESTDIR=$PWD/stage install
-          echo "✓ fastrpc built"
-
-      - name: "Add systemd Service"
-        run: |
-          mkdir -p fastrpc-1.0.2/stage/usr/lib/systemd/system
-          cp patches/adsprpcd-sensorspd.service fastrpc-1.0.2/stage/usr/lib/systemd/system/
-          echo "✓ systemd service added"
-
-      - name: "Package fastrpc"
-        run: |
-          mkdir -p deb/DEBIAN
-          cp -r fastrpc-1.0.2/stage/usr deb/
-
-          cat > deb/DEBIAN/control << EOF
-          Package: fastrpc
-          Version: 1.0.2-1
-          Section: libs
-          Priority: optional
-          Architecture: arm64
-          Maintainer: Fauzan Amir Al Ghiffary <alghiffaryfa19@gmail.com>
-          Depends: libyaml-0-2, systemd
-          Description: Qualcomm FastRPC userspace library
-           FastRPC implementation for Qualcomm DSP communication.
-          EOF
-
-          find deb -type d -exec chmod 755 {} \;
-          find deb -type f -exec chmod 644 {} \;
-          chmod 755 deb/usr/bin/adsprpcd
-          dpkg-deb --build deb
-          mv deb.deb fastrpc_1.0.2-1_arm64.deb
-          echo "✓ fastrpc packaged"
-
-      - name: "Upload fastrpc"
-        uses: actions/upload-artifact@v7
-        with:
-          name: fastrpc-deb
-          path: fastrpc_*.deb
-          retention-days: 3
-          if-no-files-found: error
-
-  # ==========================================================================
-  # libssc — Qualcomm Sensor Core userspace library
-  # ==========================================================================
-  build-libssc:
-    name: "Build libssc"
-    runs-on: ubuntu-24.04-arm
-
-    steps:
-      - name: "Checkout Repo"
-        uses: actions/checkout@v7
-
-      - name: "Install Build Tools"
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            build-essential ninja-build git pkg-config python3-pip \
-            libglib2.0-dev libprotobuf-c-dev libqmi-glib-dev libmbim-glib-dev \
-            linux-libc-dev protobuf-compiler protobuf-c-compiler
-          pip3 install --upgrade meson
-          echo "✓ Build tools installed"
-
-      - name: "Clone Source"
-        run: |
-          git clone https://codeberg.org/DylanVanAssche/libssc.git source
-          echo "✓ Source cloned"
-
-      - name: "Apply Patch"
-        run: |
-          cd source
-          cp "${{ github.workspace }}/patches/wait_for_qmi_service.patch" .
-          patch -Np1 < wait_for_qmi_service.patch || true
-          echo "✓ Patch applied"
-
-      - name: "Build libssc"
-        run: |
-          cd source
-          meson setup build --prefix=/usr
-          meson compile -C build
-          DESTDIR=$PWD/stage meson install -C build
-          echo "✓ libssc built"
-
-      - name: "Package libssc"
-        run: |
-          mkdir -p deb/DEBIAN deb/usr
-          cp -r source/stage/usr/* deb/usr/
-
-          cat > deb/DEBIAN/control << EOF
-          Package: libssc
-          Version: 0.3.0-1
-          Section: libs
-          Priority: optional
-          Architecture: arm64
-          Maintainer: Fauzan Amir Al Ghiffary <alghiffaryfa19@gmail.com>
-          Depends: libglib2.0-0, libprotobuf-c1, libqmi-glib5
-          Description: Library to expose Qualcomm Sensor Core sensors
-           libssc userspace library for Qualcomm SSC.
-          EOF
-
-          find deb -type d -exec chmod 755 {} \;
-          find deb -type f -exec chmod 644 {} \;
-          chmod 755 deb/usr/bin/ssccli
-          dpkg-deb --build deb
-          mv deb.deb libssc_0.3.0-1_arm64.deb
-          echo "✓ libssc packaged"
-
-      - name: "Upload libssc"
-        uses: actions/upload-artifact@v7
-        with:
-          name: libssc-deb
-          path: libssc_*.deb
-          retention-days: 3
-          if-no-files-found: error
-
-  # ==========================================================================
   # iio-sensor-proxy — patched with Qualcomm SSC support (needs libssc)
   # ==========================================================================
   build-iio-sensor-proxy:
     name: "Build iio-sensor-proxy"
     runs-on: ubuntu-24.04-arm
-    needs: [build-libssc]
 
     steps:
       - name: "Install Build Tools"
@@ -420,23 +273,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             build-essential ninja-build pkg-config git wget dpkg-dev \
-            python3-pip libglib2.0-dev libgudev-1.0-dev \
+            python3-pip libglib2.0-dev libgudev-1.0-dev libssc-dev \
             libpolkit-gobject-1-dev libsystemd-dev libdbus-1-dev \
             systemd libqmi-glib-dev libmbim-glib-dev \
             linux-libc-dev protobuf-compiler protobuf-c-compiler
           pip3 install --upgrade meson
           echo "✓ Build tools installed"
-
-      - name: "Download libssc"
-        uses: actions/download-artifact@v8
-        with:
-          name: libssc-deb
-
-      - name: "Install libssc"
-        run: |
-          sudo dpkg -i libssc_*.deb
-          sudo ldconfig
-          echo "✓ libssc installed"
 
       - name: "Download Source"
         run: |
@@ -632,8 +474,6 @@ jobs:
     runs-on: ubuntu-24.04-arm
     needs:
       - build-kernel
-      - build-fastrpc
-      - build-libssc
       - build-iio-sensor-proxy
       - build-sheng-sensors
       - build-sheng-devauth
@@ -755,16 +595,6 @@ jobs:
       # ----------------------------------------------------------------
       # Download Build-Job Artifacts
       # ----------------------------------------------------------------
-
-      - name: "Download fastrpc"
-        uses: actions/download-artifact@v8
-        with:
-          name: fastrpc-deb
-
-      - name: "Download libssc"
-        uses: actions/download-artifact@v8
-        with:
-          name: libssc-deb
 
       - name: "Download iio-sensor-proxy"
         uses: actions/download-artifact@v8
@@ -996,7 +826,8 @@ jobs:
             libmbim-glib4 \
             libyaml-0-2 \
             libgudev-1.0-0 \
-            libpolkit-gobject-1-0
+            libpolkit-gobject-1-0 \
+            fastrpc-support libssc2 libssc-bin
           echo "✓ Base packages installed"
 
       - name: "Use Upstream Regulatory Database"
@@ -1062,7 +893,7 @@ jobs:
 
       - name: "Enable Sensor Services"
         run: |
-          sudo chroot "$ROOTFS_MOUNT" systemctl enable adsprpcd-sensorspd.service
+          sudo chroot "$ROOTFS_MOUNT" systemctl enable sdsprpcd.service
           echo "✓ Sensor services enabled"
 
       - name: "Set Hostname"
